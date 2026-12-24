@@ -1,0 +1,16 @@
+# Notas pessoais / rascunhos
+notes.txt
+
+# Binários e artefatos de compilação
+*.o
+*.a
+*.so
+*.out
+build/
+/test
+
+# Editores / sistema
+.vscode/
+.idea/
+*.swp
+.DS_Store
