@@ -3,6 +3,7 @@
 #include <stdckdint.h>
 #include <string.h>
 #include <math.h>
+#include <stdio.h>
 
 struct Matrix {
     size_t rows, cols;
@@ -14,8 +15,10 @@ MatStatus mat_create(Matrix **out, size_t rows, size_t cols) {
     if (out == nullptr) {
         return MAT_ERR_NULL_ARG;
     }
+    if (*out != nullptr) {
+        return MAT_ERR_NOT_NULL_MATRIX;
+    }
     if (rows == 0 || cols == 0) {
-        *out = nullptr;
         return MAT_ERR_INVALID_DIM;
     }
 
@@ -24,14 +27,12 @@ MatStatus mat_create(Matrix **out, size_t rows, size_t cols) {
     size_t total_bytes = 0;
     
     if (ckd_mul(&count, rows, cols) || ckd_mul(&data_bytes, count, sizeof(double)) || ckd_add(&total_bytes, sizeof(struct Matrix), data_bytes)) {
-        *out = nullptr;
         return MAT_ERR_OVERFLOW;
     }
 
     Matrix *tmp;
     tmp = calloc(1, total_bytes);
     if (tmp == nullptr) {
-        *out = nullptr;
         return MAT_ERR_OOM;
     }
 
@@ -47,9 +48,9 @@ void mat_free(Matrix **m) {
     *m = nullptr;
 }
 
-MatStatus mat_rows(size_t *rows, Matrix *m) {
-    if (m == nullptr) {
-        *rows = 0;
+MatStatus mat_rows(size_t *rows, const Matrix *m) {
+    if (m == nullptr || rows == nullptr) {
+        if (rows != nullptr) *rows = 0;
         return MAT_ERR_NULL_ARG;
     }
 
@@ -57,9 +58,9 @@ MatStatus mat_rows(size_t *rows, Matrix *m) {
     return MAT_OK;
 }
 
-MatStatus mat_cols(size_t *cols, Matrix *m) {
-    if (m == nullptr) {
-        *cols = 0;
+MatStatus mat_cols(size_t *cols, const Matrix *m) {
+    if (m == nullptr || cols == nullptr) {
+        if (cols != nullptr) *cols = 0;
         return MAT_ERR_NULL_ARG;
     }
 
@@ -133,6 +134,58 @@ MatStatus mat_copy(Matrix *restrict out, const Matrix *restrict input) {
     return MAT_OK;
 }
 
+static MatStatus mat_print_separator(size_t cols) {
+    if (fputc('+', stdout) == EOF) {
+        return MAT_ERR_IO;
+    }
+
+    for (size_t col = 0; col < cols; col++) {
+        for (size_t i = 0; i < 16; i++) {
+            if (fputc('-', stdout) == EOF) {
+                return MAT_ERR_IO;
+            }
+        }
+        if (fputc('+', stdout) == EOF) {
+            return MAT_ERR_IO;
+        }
+    }
+
+    return fputc('\n', stdout) == EOF ? MAT_ERR_IO : MAT_OK;
+}
+
+MatStatus mat_print(const Matrix *m) {
+    if (m == nullptr) {
+        return MAT_ERR_NULL_ARG;
+    }
+
+    if (fprintf(stdout, "Matrix (%zu x %zu)\n", m->rows, m->cols) < 0) {
+        return MAT_ERR_IO;
+    }
+
+    MatStatus status = mat_print_separator(m->cols);
+    if (status != MAT_OK) {
+        return status;
+    }
+
+    for (size_t row = 0; row < m->rows; row++) {
+        if (fputc('|', stdout) == EOF) {
+            return MAT_ERR_IO;
+        }
+
+        for (size_t col = 0; col < m->cols; col++) {
+            if (fprintf(stdout, " %14.6g |", m->data[mat_at(m->cols, row, col)]) < 0) {
+                return MAT_ERR_IO;
+            }
+        }
+
+        if (fputc('\n', stdout) == EOF) {
+            return MAT_ERR_IO;
+        }
+    }
+
+    return mat_print_separator(m->cols);
+}
+
 MatStatus mat_add(Matrix *out, const Matrix *a, const Matrix *b) {
     if (out == nullptr || a == nullptr || b == nullptr) {
         return MAT_ERR_NULL_ARG;
@@ -174,7 +227,7 @@ MatStatus mat_sub(Matrix *out, const Matrix *a, const Matrix *b) {
     return MAT_OK;
 }
 
-MatStatus mat_add_scale(Matrix *m, double val) {
+MatStatus mat_add_scalar(Matrix *m, double val) {
     if (m == nullptr) {
         return MAT_ERR_NULL_ARG;
     }
@@ -190,7 +243,7 @@ MatStatus mat_add_scale(Matrix *m, double val) {
     return MAT_OK;
 }
 
-MatStatus mat_mul_scale(Matrix *m, double val) {
+MatStatus mat_mul_scalar(Matrix *m, double val) {
     if (m == nullptr) {
         return MAT_ERR_NULL_ARG;
     }
@@ -213,10 +266,7 @@ MatStatus mat_mul(Matrix *restrict out, const Matrix *restrict a, const Matrix *
     if (out == a || out == b) {
         return MAT_ERR_ALIASING;
     }
-    if (a->cols != b->rows || out->rows != a->rows) {
-        return MAT_ERR_SHAPE_MISMATCH;
-    }
-    if (b->cols != out->cols) {
+    if (a->cols != b->rows || out->rows != a->rows || b->cols != out->cols) {
         return MAT_ERR_SHAPE_MISMATCH;
     }
 
@@ -298,6 +348,12 @@ const char *mat_status_str(MatStatus s) {
 
     case MAT_ERR_INF_OR_NAN:
         return "value must be finite (not NaN or Inf)";
+    
+    case MAT_ERR_NOT_NULL_MATRIX:
+        return "pointer must be null to create a new matrix";
+
+    case MAT_ERR_IO:
+        return "failed to write matrix to standard output";
 
     default:
         return "unknown matrix error";
