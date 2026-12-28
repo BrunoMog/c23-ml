@@ -16,5 +16,8 @@ void run_matrix_mul_scalar_tests(void);
 void run_matrix_mul_tests(void);
 void run_matrix_transpose_tests(void);
 void run_matrix_hadamard_tests(void);
+void run_matrix_add_row_vec_tests(void);
+void run_matrix_apply_tests(void);
+void run_matrix_sum_rows_tests(void);
 
 #endif

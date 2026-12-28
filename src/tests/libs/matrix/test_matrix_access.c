@@ -432,6 +432,185 @@ cleanup:
     return passed;
 }
 
+static bool test_from_array_null_out(void) {
+    bool passed = true;
+    const double src[6] = { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 };
+
+    EXPECT_MAT_STATUS(mat_from_array(nullptr, src, 6), MAT_ERR_NULL_ARG);
+
+cleanup:
+    return passed;
+}
+
+static bool test_from_array_null_src(void) {
+    bool passed = true;
+    const size_t rows = 2, cols = 3;
+    const double sentinel = 7.5;
+    Matrix *out = nullptr;
+
+    EXPECT_MAT_STATUS(mat_create(&out, rows, cols), MAT_OK);
+    EXPECT_MAT_STATUS(mat_fill(sentinel, out), MAT_OK);
+
+    EXPECT_MAT_STATUS(mat_from_array(out, nullptr, rows * cols), MAT_ERR_NULL_ARG);
+    for (size_t r = 0; r < rows; r++) {
+        for (size_t c = 0; c < cols; c++) {
+            double val = 0.0;
+            EXPECT_MAT_STATUS(mat_get(&val, out, r, c), MAT_OK);
+            EXPECT_TRUE(val == sentinel);
+        }
+    }
+
+cleanup:
+    mat_free(&out);
+    return passed;
+}
+
+static bool test_from_array_shape_mismatch(void) {
+    bool passed = true;
+    const size_t rows = 2, cols = 3;
+    const double sentinel = 42.0;
+    const double src[8] = { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0 };
+    Matrix *out = nullptr;
+
+    EXPECT_MAT_STATUS(mat_create(&out, rows, cols), MAT_OK);
+    EXPECT_MAT_STATUS(mat_fill(sentinel, out), MAT_OK);
+
+    /* len smaller than rows * cols (including 0) */
+    EXPECT_MAT_STATUS(mat_from_array(out, src, 0), MAT_ERR_SHAPE_MISMATCH);
+    EXPECT_MAT_STATUS(mat_from_array(out, src, rows * cols - 1), MAT_ERR_SHAPE_MISMATCH);
+    /* len larger than rows * cols */
+    EXPECT_MAT_STATUS(mat_from_array(out, src, rows * cols + 1), MAT_ERR_SHAPE_MISMATCH);
+
+    for (size_t r = 0; r < rows; r++) {
+        for (size_t c = 0; c < cols; c++) {
+            double val = 0.0;
+            EXPECT_MAT_STATUS(mat_get(&val, out, r, c), MAT_OK);
+            EXPECT_TRUE(val == sentinel);
+        }
+    }
+
+cleanup:
+    mat_free(&out);
+    return passed;
+}
+
+static bool test_from_array_nan_val(void) {
+    bool passed = true;
+    const size_t rows = 2, cols = 3;
+    const double sentinel = -5.5;
+    const double src_mid[6] = { 1.0, 2.0, nan(""), 4.0, 5.0, 6.0 };
+    const double src_last[6] = { 1.0, 2.0, 3.0, 4.0, 5.0, nan("") };
+    Matrix *out = nullptr;
+
+    EXPECT_MAT_STATUS(mat_create(&out, rows, cols), MAT_OK);
+    EXPECT_MAT_STATUS(mat_fill(sentinel, out), MAT_OK);
+
+    EXPECT_MAT_STATUS(mat_from_array(out, src_mid, rows * cols), MAT_ERR_INF_OR_NAN);
+    EXPECT_MAT_STATUS(mat_from_array(out, src_last, rows * cols), MAT_ERR_INF_OR_NAN);
+    /* Ensure out was not partially written before detecting NaN (including last element) */
+    for (size_t r = 0; r < rows; r++) {
+        for (size_t c = 0; c < cols; c++) {
+            double val = 0.0;
+            EXPECT_MAT_STATUS(mat_get(&val, out, r, c), MAT_OK);
+            EXPECT_TRUE(val == sentinel);
+        }
+    }
+
+cleanup:
+    mat_free(&out);
+    return passed;
+}
+
+static bool test_from_array_inf_val(void) {
+    bool passed = true;
+    const size_t rows = 2, cols = 3;
+    const double sentinel = 9.25;
+    const double src_pos_inf[6] = { 1.0, 2.0, INFINITY, 4.0, 5.0, 6.0 };
+    const double src_neg_inf[6] = { 1.0, 2.0, 3.0, -INFINITY, 5.0, 6.0 };
+    const double src_last_inf[6] = { 1.0, 2.0, 3.0, 4.0, 5.0, -INFINITY };
+    Matrix *out = nullptr;
+
+    EXPECT_MAT_STATUS(mat_create(&out, rows, cols), MAT_OK);
+    EXPECT_MAT_STATUS(mat_fill(sentinel, out), MAT_OK);
+
+    EXPECT_MAT_STATUS(mat_from_array(out, src_pos_inf, rows * cols), MAT_ERR_INF_OR_NAN);
+    EXPECT_MAT_STATUS(mat_from_array(out, src_neg_inf, rows * cols), MAT_ERR_INF_OR_NAN);
+    EXPECT_MAT_STATUS(mat_from_array(out, src_last_inf, rows * cols), MAT_ERR_INF_OR_NAN);
+    /* Ensure out was not partially written before detecting +/-Inf (including last element) */
+    for (size_t r = 0; r < rows; r++) {
+        for (size_t c = 0; c < cols; c++) {
+            double val = 0.0;
+            EXPECT_MAT_STATUS(mat_get(&val, out, r, c), MAT_OK);
+            EXPECT_TRUE(val == sentinel);
+        }
+    }
+
+cleanup:
+    mat_free(&out);
+    return passed;
+}
+
+static bool test_from_array_valid(void) {
+    bool passed = true;
+    const size_t rows = 3, cols = 4;
+    double src[12] = {
+         1.5, -2.25,  0.0,   3.75,
+        -4.0,  5.5,  -6.125, 7.0,
+         0.1, -0.2,   0.3,  -0.4,
+    };
+    Matrix *out = nullptr;
+
+    EXPECT_MAT_STATUS(mat_create(&out, rows, cols), MAT_OK);
+    /* Pre-populate to ensure mat_from_array overwrites dirty buffers */
+    EXPECT_MAT_STATUS(mat_fill(-77.0, out), MAT_OK);
+
+    EXPECT_MAT_STATUS(mat_from_array(out, src, rows * cols), MAT_OK);
+    for (size_t r = 0; r < rows; r++) {
+        for (size_t c = 0; c < cols; c++) {
+            double val = 0.0;
+            EXPECT_MAT_STATUS(mat_get(&val, out, r, c), MAT_OK);
+            EXPECT_TRUE(val == src[r * cols + c]);
+        }
+    }
+
+    /* Modifying src afterwards must not affect the matrix */
+    src[0] = -999.0;
+    double first_val = 0.0;
+    EXPECT_MAT_STATUS(mat_get(&first_val, out, 0, 0), MAT_OK);
+    EXPECT_TRUE(first_val == 1.5);
+
+cleanup:
+    mat_free(&out);
+    return passed;
+}
+
+static bool test_from_array_degenerate_shapes(void) {
+    bool passed = true;
+    const size_t shapes[3][2] = { { 1, 1 }, { 1, 4 }, { 4, 1 } };
+    const double src[4] = { -1.25, 0.0, 2.5, 3.75 };
+    Matrix *out = nullptr;
+
+    for (size_t s = 0; s < 3; s++) {
+        const size_t rows = shapes[s][0], cols = shapes[s][1];
+        EXPECT_MAT_STATUS(mat_create(&out, rows, cols), MAT_OK);
+        EXPECT_MAT_STATUS(mat_fill(99.0, out), MAT_OK);
+
+        EXPECT_MAT_STATUS(mat_from_array(out, src, rows * cols), MAT_OK);
+        for (size_t r = 0; r < rows; r++) {
+            for (size_t c = 0; c < cols; c++) {
+                double val = 0.0;
+                EXPECT_MAT_STATUS(mat_get(&val, out, r, c), MAT_OK);
+                EXPECT_TRUE(val == src[r * cols + c]);
+            }
+        }
+        mat_free(&out);
+    }
+
+cleanup:
+    mat_free(&out);
+    return passed;
+}
+
 void run_matrix_access_tests(void) {
     RUN_TEST(test_get_matrix_null_pointer_to_matrix);
     RUN_TEST(test_get_matrix_null_pointer_to_val);
@@ -453,4 +632,11 @@ void run_matrix_access_tests(void) {
     RUN_TEST(test_copy_matrix_out_equals_input);
     RUN_TEST(test_copy_matrix_shape_mismatch);
     RUN_TEST(test_copy_matrix);
+    RUN_TEST(test_from_array_null_out);
+    RUN_TEST(test_from_array_null_src);
+    RUN_TEST(test_from_array_shape_mismatch);
+    RUN_TEST(test_from_array_nan_val);
+    RUN_TEST(test_from_array_inf_val);
+    RUN_TEST(test_from_array_valid);
+    RUN_TEST(test_from_array_degenerate_shapes);
 }
