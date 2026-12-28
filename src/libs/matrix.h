@@ -147,20 +147,37 @@ void mat_free(Matrix **m);
 [[nodiscard]] MatStatus mat_fill(double val, Matrix *m);
 
 /**
- * @brief Copies all elements from @p input into @p out.
+ * @brief Copies all elements from @p in into @p out.
  *
  * Both matrices must have identical shapes and must not alias.
  * Leaves @p out unchanged on error.
  *
  * @param out Preallocated destination matrix.
- * @param input Source matrix.
+ * @param in Source matrix.
  *
  * @return MAT_OK on success.
- * @return MAT_ERR_NULL_ARG if @p out or @p input is null.
- * @return MAT_ERR_ALIASING if @p out == @p input.
+ * @return MAT_ERR_NULL_ARG if @p out or @p in is null.
+ * @return MAT_ERR_ALIASING if @p out == @p in.
  * @return MAT_ERR_SHAPE_MISMATCH if dimensions differ.
  */
-[[nodiscard]] MatStatus mat_copy(Matrix *restrict out, const Matrix *restrict input);
+[[nodiscard]] MatStatus mat_copy(Matrix *restrict out, const Matrix *restrict in);
+
+/**
+ * @brief Loads @p len finite elements from a row-major array @p src into @p out.
+ *
+ * Validates all elements for finiteness before writing, leaving @p out unchanged
+ * on error.
+ *
+ * @param out Preallocated destination matrix.
+ * @param src Row-major source array of @p len finite doubles.
+ * @param len Number of elements in @p src (must equal out->rows * out->cols).
+ *
+ * @return MAT_OK on success.
+ * @return MAT_ERR_NULL_ARG if @p out or @p src is null.
+ * @return MAT_ERR_SHAPE_MISMATCH if @p len != out->rows * out->cols.
+ * @return MAT_ERR_INF_OR_NAN if any element in @p src is NaN or +/-Inf.
+ */
+[[nodiscard]] MatStatus mat_from_array(Matrix *out, const double *src, size_t len);
 
 /**
  * @brief Prints a formatted representation of a matrix to stdout.
@@ -256,20 +273,20 @@ void mat_free(Matrix **m);
 [[nodiscard]] MatStatus mat_mul(Matrix *restrict out, const Matrix *restrict a, const Matrix *restrict b);
 
 /**
- * @brief Computes matrix transposition: out = input^T.
+ * @brief Computes matrix transposition: out = in^T.
  *
- * Requires out->rows == input->cols and out->cols == input->rows.
- * @p out must not alias @p input. Leaves @p out unchanged on error.
+ * Requires out->rows == in->cols and out->cols == in->rows.
+ * @p out must not alias @p in. Leaves @p out unchanged on error.
  *
  * @param out Preallocated output matrix.
- * @param input Source matrix.
+ * @param in Source matrix.
  *
  * @return MAT_OK on success.
- * @return MAT_ERR_NULL_ARG if @p out or @p input is null.
- * @return MAT_ERR_ALIASING if @p out == @p input.
+ * @return MAT_ERR_NULL_ARG if @p out or @p in is null.
+ * @return MAT_ERR_ALIASING if @p out == @p in.
  * @return MAT_ERR_SHAPE_MISMATCH if dimensions are incompatible.
  */
-[[nodiscard]] MatStatus mat_transpose(Matrix *restrict out, const Matrix *restrict input);
+[[nodiscard]] MatStatus mat_transpose(Matrix *restrict out, const Matrix *restrict in);
 
 /**
  * @brief Computes the Hadamard (element-wise) product: out = a (*) b.
@@ -287,5 +304,49 @@ void mat_free(Matrix **m);
  * @return MAT_ERR_SHAPE_MISMATCH if dimensions differ.
  */
 [[nodiscard]] MatStatus mat_hadamard(Matrix *out, const Matrix *a, const Matrix *b);
+
+/**
+ * @brief Adds a 1 x cols row vector to every row of @p m: out[r, c] = m[r, c] + row_vec[0, c].
+ *
+ * In-place operation (@p out == @p m) is allowed. Leaves @p out unchanged on error.
+ *
+ * @param out Preallocated output matrix (same shape as @p m).
+ * @param m Source matrix.
+ * @param row_vec Row vector of shape 1 x m->cols.
+ *
+ * @return MAT_OK on success.
+ * @return MAT_ERR_NULL_ARG if any argument is null.
+ * @return MAT_ERR_SHAPE_MISMATCH if shapes are incompatible or @p row_vec->rows != 1.
+ */
+[[nodiscard]] MatStatus mat_add_row_vec(Matrix *out, const Matrix *m, const Matrix *row_vec);
+
+/**
+ * @brief Applies a unary scalar function element-wise: out[i] = fn(in[i]).
+ *
+ * In-place operation (@p out == @p in) is allowed. Leaves @p out unchanged on error.
+ *
+ * @param out Preallocated output matrix (same shape as @p in).
+ * @param in Source matrix.
+ * @param fn Unary callback applied to each element.
+ *
+ * @return MAT_OK on success.
+ * @return MAT_ERR_NULL_ARG if @p out, @p in, or @p fn is null.
+ * @return MAT_ERR_SHAPE_MISMATCH if dimensions differ.
+ */
+[[nodiscard]] MatStatus mat_apply(Matrix *out, const Matrix *in, double (*fn)(double));
+
+/**
+ * @brief Sums all rows of @p in into a 1 x cols row vector: out[0, c] = sum_r in[r, c].
+ *
+ * Leaves @p out unchanged on error.
+ *
+ * @param out Preallocated output row vector of shape 1 x in->cols.
+ * @param in Source matrix.
+ *
+ * @return MAT_OK on success.
+ * @return MAT_ERR_NULL_ARG if @p out or @p in is null.
+ * @return MAT_ERR_SHAPE_MISMATCH if @p out->rows != 1 or @p out->cols != @p in->cols.
+ */
+[[nodiscard]] MatStatus mat_sum_rows(Matrix *out, const Matrix *in);
 
 #endif

@@ -39,6 +39,7 @@ MatStatus mat_create(Matrix **out, size_t rows, size_t cols) {
     tmp->rows = rows;
     tmp->cols = cols;
     *out = tmp;
+
     return MAT_OK;
 }
 
@@ -55,6 +56,7 @@ MatStatus mat_rows(size_t *rows, const Matrix *m) {
     }
 
     *rows = m->rows;
+
     return MAT_OK;
 }
 
@@ -65,6 +67,7 @@ MatStatus mat_cols(size_t *cols, const Matrix *m) {
     }
 
     *cols = m->cols;
+
     return MAT_OK;
 }
 
@@ -85,6 +88,7 @@ MatStatus mat_get(double *val, const Matrix *m, size_t row, size_t col) {
     }
 
     *val = m->data[mat_at(m->cols, row, col)];
+
     return MAT_OK;
 }
 
@@ -100,6 +104,7 @@ MatStatus mat_set(double val, Matrix *m, size_t row, size_t col) {
     }
 
     m->data[mat_at(m->cols, row, col)] = val;
+
     return MAT_OK;
 }
 
@@ -115,22 +120,43 @@ MatStatus mat_fill(double val, Matrix *m){
     for (size_t i = 0; i < size_of_matrix; i++) {
         m->data[i] = val;
     }
+
     return MAT_OK;
 }
 
-MatStatus mat_copy(Matrix *restrict out, const Matrix *restrict input) {
-    if (out == nullptr || input == nullptr) {
+MatStatus mat_copy(Matrix *restrict out, const Matrix *restrict in) {
+    if (out == nullptr || in == nullptr) {
         return MAT_ERR_NULL_ARG;
     }
-    if (out == input){
+    if (out == in){
         return MAT_ERR_ALIASING;
     }
-    if (out->rows != input->rows || out->cols != input->cols) {
+    if (out->rows != in->rows || out->cols != in->cols) {
         return MAT_ERR_SHAPE_MISMATCH;
     }
 
     size_t size_of_matrix = out->cols * out->rows;
-    memcpy(out->data, input->data, size_of_matrix * sizeof(double));
+    memcpy(out->data, in->data, size_of_matrix * sizeof(double));
+
+    return MAT_OK;
+}
+
+MatStatus mat_from_array(Matrix *out, const double *src, size_t len) {
+    if (out == nullptr || src == nullptr) {
+        return MAT_ERR_NULL_ARG;
+    }
+    if (len != out->cols * out->rows) {
+        return MAT_ERR_SHAPE_MISMATCH;
+    }
+
+    for (size_t i = 0; i < len; i++) {
+        if (!isfinite(src[i])) {
+            return MAT_ERR_INF_OR_NAN;
+        }
+    }
+
+    memcpy(out->data, src, len * sizeof(double));
+
     return MAT_OK;
 }
 
@@ -149,6 +175,7 @@ static MatStatus mat_print_separator(size_t cols) {
             return MAT_ERR_IO;
         }
     }
+
 
     return fputc('\n', stdout) == EOF ? MAT_ERR_IO : MAT_OK;
 }
@@ -279,25 +306,27 @@ MatStatus mat_mul(Matrix *restrict out, const Matrix *restrict a, const Matrix *
             out->data[mat_at(out->cols, row, col)] = sum;
         }
     }
+
     return MAT_OK;
 }
 
-MatStatus mat_transpose(Matrix *restrict out, const Matrix *restrict input) {
-    if (out == nullptr || input == nullptr) {
+MatStatus mat_transpose(Matrix *restrict out, const Matrix *restrict in) {
+    if (out == nullptr || in == nullptr) {
         return MAT_ERR_NULL_ARG;
     }
-    if (out == input) {
+    if (out == in) {
         return MAT_ERR_ALIASING;
     }
-    if (out->cols != input->rows || out->rows != input->cols) {
+    if (out->cols != in->rows || out->rows != in->cols) {
         return MAT_ERR_SHAPE_MISMATCH;
     }
 
     for (size_t row = 0; row < out->rows; row++) {
         for (size_t col = 0; col < out->cols; col++) {
-            out->data[mat_at(out->cols, row, col)] = input->data[mat_at(input->cols, col, row)];
+            out->data[mat_at(out->cols, row, col)] = in->data[mat_at(in->cols, col, row)];
         }
     }
+
     return MAT_OK;
 }
 
@@ -315,6 +344,65 @@ MatStatus mat_hadamard(Matrix *out, const Matrix *a, const Matrix *b) {
     size_t size_of_matrix = out->cols * out->rows;
     for (size_t i = 0; i < size_of_matrix; i++) {
         out->data[i] = a->data[i] * b->data[i];
+    }
+
+    return MAT_OK;
+}
+
+MatStatus mat_add_row_vec(Matrix *out, const Matrix *m, const Matrix *row_vec) {
+    if (out == nullptr || m == nullptr || row_vec == nullptr) {
+        return MAT_ERR_NULL_ARG;
+    }
+    if (out->cols != m->cols || out->cols != row_vec->cols) {
+        return MAT_ERR_SHAPE_MISMATCH;
+    }
+    if (out->rows != m->rows || row_vec->rows != 1) {
+        return MAT_ERR_SHAPE_MISMATCH;
+    }
+
+    for (size_t row = 0; row < out->rows; row++) {
+        for (size_t col = 0; col < out->cols; col++) {
+            out->data[mat_at(out->cols, row, col)] = m->data[mat_at(m->cols, row, col)] + row_vec->data[col];
+        }
+    }
+
+    return MAT_OK;
+}
+
+MatStatus mat_apply(Matrix *out, const Matrix *in, double (*fn)(double)) {
+    if (out == nullptr || in == nullptr || fn == nullptr) {
+        return MAT_ERR_NULL_ARG;
+    }
+    if (out->cols != in->cols) {
+        return MAT_ERR_SHAPE_MISMATCH;
+    }
+    if (out->rows != in->rows) {
+        return MAT_ERR_SHAPE_MISMATCH;
+    }
+
+    size_t size_of_matrix = out->cols * out->rows;
+    for(size_t i = 0; i < size_of_matrix; i++) {
+        out->data[i] = fn(in->data[i]);
+    }
+    
+    return MAT_OK;
+}
+
+MatStatus mat_sum_rows(Matrix *out, const Matrix *in) {
+    if (out == nullptr || in == nullptr) {
+        return MAT_ERR_NULL_ARG;
+    }
+    if (out->cols != in->cols || out->rows != 1) {
+        return MAT_ERR_SHAPE_MISMATCH;
+    }
+
+    for (size_t col = 0; col < in->cols; col++) {
+        out->data[col] = in->data[col];
+    }
+    for (size_t row = 1; row < in->rows; row++) {
+        for (size_t col = 0; col < in->cols; col++) {
+            out->data[col] += in->data[mat_at(in->cols, row, col)];
+        }
     }
 
     return MAT_OK;
