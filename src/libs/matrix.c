@@ -213,6 +213,13 @@ MatStatus mat_print(const Matrix *m) {
     return mat_print_separator(m->cols);
 }
 
+bool mat_same_shape(const Matrix *a, const Matrix *b) {
+    if (a == nullptr || b == nullptr) {
+        return false;
+    }
+    return (a->cols == b->cols) && (a->rows == b->rows); 
+}
+
 MatStatus mat_add(Matrix *out, const Matrix *a, const Matrix *b) {
     if (out == nullptr || a == nullptr || b == nullptr) {
         return MAT_ERR_NULL_ARG;

@@ -211,6 +211,53 @@ cleanup:
     return passed;
 }
 
+static bool test_mat_same_shape(void) {
+    bool passed = true;
+    Matrix *m34_a = nullptr, *m34_b = nullptr;
+    Matrix *m24 = nullptr, *m35 = nullptr, *m43 = nullptr;
+    Matrix *m11_a = nullptr, *m11_b = nullptr, *m14 = nullptr, *m41 = nullptr;
+
+    EXPECT_MAT_STATUS(mat_create(&m34_a, 3, 4), MAT_OK);
+    EXPECT_MAT_STATUS(mat_create(&m34_b, 3, 4), MAT_OK);
+    EXPECT_MAT_STATUS(mat_create(&m24, 2, 4), MAT_OK);
+    EXPECT_MAT_STATUS(mat_create(&m35, 3, 5), MAT_OK);
+    EXPECT_MAT_STATUS(mat_create(&m43, 4, 3), MAT_OK);
+    EXPECT_MAT_STATUS(mat_create(&m11_a, 1, 1), MAT_OK);
+    EXPECT_MAT_STATUS(mat_create(&m11_b, 1, 1), MAT_OK);
+    EXPECT_MAT_STATUS(mat_create(&m14, 1, 4), MAT_OK);
+    EXPECT_MAT_STATUS(mat_create(&m41, 4, 1), MAT_OK);
+
+    /* Null arguments */
+    EXPECT_TRUE(!mat_same_shape(nullptr, m34_a));
+    EXPECT_TRUE(!mat_same_shape(m34_a, nullptr));
+    EXPECT_TRUE(!mat_same_shape(nullptr, nullptr));
+
+    /* Identical shapes (same pointer, distinct buffers, degenerate 1x1) */
+    EXPECT_TRUE(mat_same_shape(m34_a, m34_a));
+    EXPECT_TRUE(mat_same_shape(m34_a, m34_b));
+    EXPECT_TRUE(mat_same_shape(m11_a, m11_b));
+    EXPECT_TRUE(mat_same_shape(m14, m14));
+    EXPECT_TRUE(mat_same_shape(m41, m41));
+
+    /* Different rows, different cols, and transposed (same element count) */
+    EXPECT_TRUE(!mat_same_shape(m34_a, m24));
+    EXPECT_TRUE(!mat_same_shape(m34_a, m35));
+    EXPECT_TRUE(!mat_same_shape(m34_a, m43));
+    EXPECT_TRUE(!mat_same_shape(m14, m41));
+
+cleanup:
+    mat_free(&m34_a);
+    mat_free(&m34_b);
+    mat_free(&m24);
+    mat_free(&m35);
+    mat_free(&m43);
+    mat_free(&m11_a);
+    mat_free(&m11_b);
+    mat_free(&m14);
+    mat_free(&m41);
+    return passed;
+}
+
 static bool test_mat_status_str(void) {
     bool passed = true;
     const MatStatus all_statuses[] = {
@@ -266,5 +313,6 @@ void run_matrix_lifecycle_tests(void) {
     RUN_TEST(test_cols_matrix_null_pointer_arg);
     RUN_TEST(test_cols_matrix_null_output_arg);
     RUN_TEST(test_cols_matrix);
+    RUN_TEST(test_mat_same_shape);
     RUN_TEST(test_mat_status_str);
 }

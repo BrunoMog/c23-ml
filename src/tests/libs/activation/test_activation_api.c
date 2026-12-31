@@ -1,3 +1,4 @@
+#include <limits.h>
 #include <string.h>
 #include "activation_test_utils.h"
 
@@ -46,6 +47,23 @@ static bool test_act_name(void) {
     EXPECT_TRUE(strcmp(act_name((ActivationType)-1), "unknown") == 0);
     EXPECT_TRUE(strcmp(act_name((ActivationType)4), "unknown") == 0);
     EXPECT_TRUE(strcmp(act_name((ActivationType)999), "unknown") == 0);
+
+cleanup:
+    return passed;
+}
+
+static bool test_act_is_valid(void) {
+    bool passed = true;
+
+    EXPECT_TRUE(act_is_valid(ACT_IDENTITY));
+    EXPECT_TRUE(act_is_valid(ACT_RELU));
+    EXPECT_TRUE(act_is_valid(ACT_SIGMOID));
+    EXPECT_TRUE(act_is_valid(ACT_TANH));
+
+    EXPECT_TRUE(!act_is_valid((ActivationType)-1));
+    EXPECT_TRUE(!act_is_valid((ActivationType)INT_MIN));
+    EXPECT_TRUE(!act_is_valid((ActivationType)4));
+    EXPECT_TRUE(!act_is_valid((ActivationType)999));
 
 cleanup:
     return passed;
@@ -285,6 +303,7 @@ cleanup:
 void run_activation_api_tests(void) {
     RUN_TEST(test_act_status_str);
     RUN_TEST(test_act_name);
+    RUN_TEST(test_act_is_valid);
     RUN_TEST(test_act_forward_errors);
     RUN_TEST(test_act_derivative_errors);
     RUN_TEST(test_act_out_of_place_and_in_place);

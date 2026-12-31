@@ -60,10 +60,11 @@ static const ActivationSpec ACT_TABLE[] = {
 };
 
 static inline bool is_valid_type(ActivationType type) {
-    if (type < 0 || (size_t)type >= sizeof(ACT_TABLE) / sizeof(ACT_TABLE[0])) {
-        return false;
-    }
-    return true;
+    return (type < 0 || (size_t)type >= sizeof(ACT_TABLE) / sizeof(ACT_TABLE[0])) ? false : true;
+}
+
+bool act_is_valid(ActivationType type) {
+    return is_valid_type(type);
 }
 
 ActStatus act_forward(Matrix *out, const Matrix *in, ActivationType type) {

@@ -51,6 +51,14 @@ const char *act_status_str(ActStatus s);
 const char *act_name(ActivationType type);
 
 /**
+ * @brief Checks whether @p type is a supported ActivationType value.
+ *
+ * @param type Activation function identifier to validate.
+ * @return true if @p type is valid; false otherwise.
+ */
+bool act_is_valid(ActivationType type);
+
+/**
  * @brief Applies the activation function element-wise: out[i] = f(in[i]).
  *
  * Both matrices must have the same shape. In-place operation (@p out == @p in)

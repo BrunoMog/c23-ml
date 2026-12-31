@@ -190,6 +190,15 @@ void mat_free(Matrix **m);
  */
 [[nodiscard]] MatStatus mat_print(const Matrix *m);
 
+/**
+ * @brief Checks whether two matrices have identical dimensions.
+ *
+ * @param a First matrix.
+ * @param b Second matrix.
+ * @return true if both pointers are non-null and have equal rows and cols; false otherwise.
+ */
+bool mat_same_shape(const Matrix *a, const Matrix *b);
+
 /* ---------- Math ---------- */
 
 /**
